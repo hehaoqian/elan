@@ -82,6 +82,10 @@ impl Cfg {
             if let Some(source) = settings_file.with(|s| Ok(s.github_token_source.clone()))? {
                 utils::set_gh_cli_token_enabled(utils::parse_github_token_source(&source)?);
             }
+            let url_replacements = settings_file.with(|s| Ok(s.url_replacements.clone()))?;
+            if !url_replacements.is_empty() {
+                elan_utils::url_replacement::set_url_replacements(url_replacements)?;
+            }
         }
 
         let toolchains_dir = elan_dir.join("toolchains");
@@ -234,7 +238,8 @@ impl Cfg {
             dir = d.parent();
 
             // NOTE: `dir` is already canonicalized, so `==` should be good here
-            let toolchains_dir = utils::canonicalize_path(&self.toolchains_dir, &|n| notify(n.into()));
+            let toolchains_dir =
+                utils::canonicalize_path(&self.toolchains_dir, &|n| notify(n.into()));
             if dir == Some(&*toolchains_dir) {
                 if let Some(last) = d.file_name() {
                     if let Some(last) = last.to_str() {

@@ -45,7 +45,7 @@ serde_json = "1.0.61"
 tempfile = "3.2.0"
 term = "0.7.0"
 time = "0.3.4"
-toml = "0.5.8"
+toml = { version = "0.5.8", features = ["preserve_order"] }
 url = "2.2.0"
 wait-timeout = "0.2.0"
 zip = "7.2.0"

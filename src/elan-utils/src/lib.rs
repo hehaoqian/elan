@@ -6,6 +6,7 @@ pub mod notifications;
 pub mod raw;
 pub mod toml_utils;
 pub mod tty;
+pub mod url_replacement;
 pub mod utils;
 
 pub use errors::*;

@@ -254,7 +254,8 @@ fn download_file_(
 }
 
 pub fn parse_url(url: &str) -> Result<Url> {
-    Url::parse(url).chain_err(|| format!("failed to parse url: {}", url))
+    let url = crate::url_replacement::rewrite_url(url);
+    Url::parse(&url).chain_err(|| format!("failed to parse url: {}", url))
 }
 
 pub fn cmd_status(name: &'static str, cmd: &mut Command) -> Result<()> {
@@ -549,6 +550,7 @@ pub fn fetch_url(url: &str) -> Result<String> {
 
 /// Fetches `url`, returning the HTTP status code and the response body.
 fn fetch_url_with_headers(url: &str, headers: &[String]) -> Result<(u32, String)> {
+    let url = &crate::url_replacement::rewrite_url(url);
     let mut data = Vec::new();
     let code = ::download::curl::EASY.with::<_, Result<u32>>(|handle| {
         let mut handle = handle.borrow_mut();

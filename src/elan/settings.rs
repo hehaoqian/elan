@@ -79,6 +79,10 @@ pub struct Settings {
     /// Where to look for a GitHub access token apart from the environment: `gh` (the default) or
     /// `none`.
     pub github_token_source: Option<String>,
+    /// Patterns to rewrite download URLs with, e.g. to redirect through a mirror, in the order
+    /// they appear in the config file (earlier entries take precedence). See
+    /// `elan_utils::url_replacement`.
+    pub url_replacements: Vec<(String, String)>,
 }
 
 impl Default for Settings {
@@ -89,6 +93,7 @@ impl Default for Settings {
             overrides: BTreeMap::new(),
             telemetry: TelemetryMode::Off,
             github_token_source: None,
+            url_replacements: Vec::new(),
         }
     }
 }
@@ -155,11 +160,8 @@ impl Settings {
             } else {
                 TelemetryMode::Off
             },
-            github_token_source: get_opt_string(
-                &mut table,
-                utils::GITHUB_TOKEN_SOURCE,
-                path,
-            )?,
+            github_token_source: get_opt_string(&mut table, utils::GITHUB_TOKEN_SOURCE, path)?,
+            url_replacements: Self::table_to_url_replacements(&mut table, path)?,
         })
     }
     pub fn to_toml(self) -> toml::value::Table {
@@ -178,9 +180,22 @@ impl Settings {
         result.insert("telemetry".to_owned(), toml::Value::Boolean(telemetry));
 
         if let Some(v) = self.github_token_source {
-            result.insert(utils::GITHUB_TOKEN_SOURCE.to_owned(), toml::Value::String(v));
+            result.insert(
+                utils::GITHUB_TOKEN_SOURCE.to_owned(),
+                toml::Value::String(v),
+            );
         }
 
+        if !self.url_replacements.is_empty() {
+            let mut replacements = toml::value::Table::new();
+            for (k, v) in self.url_replacements {
+                replacements.insert(k, toml::Value::String(v));
+            }
+            result.insert(
+                "url_replacements".to_owned(),
+                toml::Value::Table(replacements),
+            );
+        }
         result
     }
 
@@ -200,11 +215,65 @@ impl Settings {
         Ok(result)
     }
 
+    fn table_to_url_replacements(
+        table: &mut toml::value::Table,
+        path: &str,
+    ) -> Result<Vec<(String, String)>> {
+        let mut result = Vec::new();
+        // Relies on the `toml` `preserve_order` feature so entries keep their file order.
+        let replacements = get_table(table, "url_replacements", path)?;
+
+        for (k, v) in replacements {
+            if let toml::Value::String(replacement) = v {
+                result.push((k, replacement));
+            }
+        }
+
+        Ok(result)
+    }
+
     fn overrides_to_table(overrides: BTreeMap<String, ToolchainDesc>) -> toml::value::Table {
         let mut result = toml::value::Table::new();
         for (k, v) in overrides {
             result.insert(k, toml::Value::String(v.to_string()));
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn url_replacements_preserve_file_order() {
+        // Keys are intentionally not in alphabetical order; the more specific rule comes first and
+        // must stay first so it takes precedence over the general one.
+        let input = "version = \"12\"\n\
+             [url_replacements]\n\
+             \"regex:^https://github\\\\.com/microsoft/(.+)\" = \"https://internal.example/$1\"\n\
+             \"regex:^https://github\\\\.com/(.+)\" = \"https://public.example/$1\"\n";
+        let settings = Settings::parse(input).unwrap();
+        assert_eq!(
+            settings
+                .url_replacements
+                .iter()
+                .map(|(k, _)| k.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                r"regex:^https://github\.com/microsoft/(.+)",
+                r"regex:^https://github\.com/(.+)",
+            ]
+        );
+
+        // Rewriting settings (e.g. on `elan default`) must preserve both entries and their order.
+        let reparsed = Settings::parse(&settings.clone().stringify()).unwrap();
+        assert_eq!(reparsed.url_replacements, settings.url_replacements);
+    }
+
+    #[test]
+    fn absent_url_replacements_are_not_serialized() {
+        let settings = Settings::default();
+        assert!(!settings.stringify().contains("url_replacements"));
     }
 }

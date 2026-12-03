@@ -16,7 +16,7 @@ rand = "0.8.3"
 remove_dir_all = "0.8.0"
 scopeguard = "1.1.0"
 semver = "0.11.0"
-toml = "0.5.8"
+toml = { version = "0.5.8", features = ["preserve_order"] }
 url = "2.2.1"
 curl = "0.4.34"
 env_proxy = "0.4.1"

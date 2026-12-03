@@ -48,6 +48,27 @@ Alternatively, on **any supported platform**: Grab the [latest release](https://
 
 The installation will tell you where it will install elan to (`~/.elan` by default), and also ask you about editing your shell config to extend `PATH`. elan can be uninstalled via `elan self uninstall`, which should revert these changes.
 
+## Network mirrors
+
+If the servers elan downloads from are blocked or slow on your network, you can redirect its
+download URLs to a mirror through the `url_replacements` setting in `~/.elan/settings.toml`. The
+schema follows [mise's URL replacements](https://mise.jdx.dev/url-replacements.html): each entry
+maps a pattern to a replacement.
+
+```toml
+[url_replacements]
+# Replace a hostname (or any substring) wherever it appears in a URL:
+"github.com" = "mirror.example/github"
+"release.lean-lang.org" = "mirror.example/lean"
+# Prefix the key with `regex:` to match the whole URL and use `$1`, `$2`, ... capture groups:
+"regex:^https://github\\.com/([^/]+)/([^/]+)/releases/download/(.+)" = "https://hub.example/github/$1/$2/$3"
+```
+
+The entries are tried in the order they appear in the file, and the first one that matches wins —
+so put more specific patterns before more general ones. Replacements also cover download URLs that
+come from release metadata, so a mirror of `release.lean-lang.org` and `github.com` is enough for a
+full install.
+
 ## NixOS
 
 The toolchains downloaded by elan require some patching on NixOS, which is done automatically by the version available in Nixpkgs.
